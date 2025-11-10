@@ -1,0 +1,4 @@
+# Python dependencies for the Server Dashboard
+Flask
+paho-mqtt
+SQLAlchemy # For database interaction

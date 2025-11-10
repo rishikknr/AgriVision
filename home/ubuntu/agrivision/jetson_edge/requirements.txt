@@ -1,0 +1,7 @@
+# Python dependencies for the Jetson Nano Edge Device
+paho-mqtt
+numpy
+opencv-python # For image processing (must be compiled with CUDA/GStreamer support on Nano)
+pyserial # For RS485/Modbus communication (simulated)
+smbus2 # For I2C communication (simulated)
+# tensorrt # This is usually installed via JetPack, not pip, but included for completeness

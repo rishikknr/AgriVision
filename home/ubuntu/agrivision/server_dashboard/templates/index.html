@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriVision Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+</head>
+<body>
+    <header>
+        <h1>AgriVision Smart Agriculture Monitoring</h1>
+        <p>Real-time data from Jetson Nano Edge Device (CUDA Accelerated)</p>
+    </header>
+
+    <main>
+        <section class="data-summary">
+            <h2>Current Status</h2>
+            <div class="status-cards">
+                <div class="card" id="air-temp-card">Air Temp: <span>--</span>°C</div>
+                <div class="card" id="air-humidity-card">Air Humidity: <span>--</span>%</div>
+                <div class="card" id="soil-moisture-card">Soil Moisture: <span>--</span>%</div>
+                <div class="card" id="crop-status-card">Crop Health: <span class="status-text">--</span></div>
+            </div>
+        </section>
+
+        <section class="data-charts">
+            <h2>Historical Data</h2>
+            <div class="chart-container">
+                <canvas id="tempChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="moistureChart"></canvas>
+            </div>
+        </section>
+
+        <section class="raw-data">
+            <h2>Latest Readings</h2>
+            <table id="dataTable">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Device ID</th>
+                        <th>Air Temp (°C)</th>
+                        <th>Soil Moisture (%)</th>
+                        <th>Crop Status</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Data rows will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 AgriVision Project. Powered by Jetson Nano and CUDA.</p>
+    </footer>
+
+    <script>
+        const API_URL = '/api/latest_data';
+        const MAX_DATA_POINTS = 10;
+
+        // Chart.js setup
+        const tempChartCtx = document.getElementById('tempChart').getContext('2d');
+        const moistureChartCtx = document.getElementById('moistureChart').getContext('2d');
+
+        const tempChart = new Chart(tempChartCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Air Temp (°C)', data: [], borderColor: 'rgb(255, 99, 132)', tension: 0.1 },
+                    { label: 'Soil Temp (°C)', data: [], borderColor: 'rgb(54, 162, 235)', tension: 0.1 }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: { y: { beginAtZero: false } }
+            }
+        });
+
+        const moistureChart = new Chart(moistureChartCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Soil Moisture (%)', data: [], borderColor: 'rgb(75, 192, 192)', tension: 0.1 },
+                    { label: 'Air Humidity (%)', data: [], borderColor: 'rgb(153, 102, 255)', tension: 0.1 }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        function updateDashboard(data) {
+            if (data.length === 0) return;
+
+            // 1. Update Summary Cards (using the latest data point)
+            const latest = data[0];
+            document.querySelector('#air-temp-card span').textContent = latest.air_temp.toFixed(1);
+            document.querySelector('#air-humidity-card span').textContent = latest.air_humidity.toFixed(1);
+            document.querySelector('#soil-moisture-card span').textContent = latest.soil_moisture.toFixed(1);
+            
+            const cropStatusSpan = document.querySelector('#crop-status-card .status-text');
+            cropStatusSpan.textContent = `${latest.crop_status} (${(latest.confidence * 100).toFixed(0)}%)`;
+            
+            // Simple color coding for status
+            cropStatusSpan.style.color = latest.crop_status === 'Healthy' ? 'green' : 'red';
+
+            // 2. Update Raw Data Table
+            const tableBody = document.querySelector('#dataTable tbody');
+            tableBody.innerHTML = ''; // Clear existing rows
+            data.forEach(record => {
+                const row = tableBody.insertRow();
+                row.insertCell().textContent = record.display_time;
+                row.insertCell().textContent = record.device_id;
+                row.insertCell().textContent = record.air_temp.toFixed(1);
+                row.insertCell().textContent = record.soil_moisture.toFixed(1);
+                row.insertCell().textContent = record.crop_status;
+                row.insertCell().textContent = (record.confidence * 100).toFixed(0) + '%';
+            });
+
+            // 3. Update Charts
+            const labels = data.map(d => new Date(d.timestamp * 1000).toLocaleTimeString()).reverse();
+            const airTemps = data.map(d => d.air_temp).reverse();
+            const soilTemps = data.map(d => d.soil_temp).reverse();
+            const soilMoistures = data.map(d => d.soil_moisture).reverse();
+            const airHumidities = data.map(d => d.air_humidity).reverse();
+
+            tempChart.data.labels = labels;
+            tempChart.data.datasets[0].data = airTemps;
+            tempChart.data.datasets[1].data = soilTemps;
+            tempChart.update();
+
+            moistureChart.data.labels = labels;
+            moistureChart.data.datasets[0].data = soilMoistures;
+            moistureChart.data.datasets[1].data = airHumidities;
+            moistureChart.update();
+        }
+
+        async function fetchData() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                updateDashboard(data);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+            }
+        }
+
+        // Fetch data immediately and then every 5 seconds
+        fetchData();
+        setInterval(fetchData, 5000);
+    </script>
+</body>
+</html>
